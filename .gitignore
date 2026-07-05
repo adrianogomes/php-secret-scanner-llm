@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Ambiente virtual criado pelo uv
+.venv/
+
+# Variáveis de ambiente
+.env
+
+# Relatórios gerados
+reports/
+
+# Build/distribuição
+dist/
+build/
+*.egg-info/
+
+# Sistema operacional / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
