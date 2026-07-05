@@ -1,6 +1,10 @@
 <?php
 
-$userName = getenv("DB_USER");
-$password = getenv("DB_PASSWORD");
+// Exemplo seguro.
+// As credenciais são carregadas por variáveis de ambiente.
 
-echo "Configuração carregada via variáveis de ambiente.";
+$dbUser = getenv("DB_USER");
+$dbPassword = getenv("DB_PASSWORD");
+$apiKey = getenv("API_KEY");
+
+echo "Configuração carregada por variáveis de ambiente.";
