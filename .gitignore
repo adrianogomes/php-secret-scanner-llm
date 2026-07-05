@@ -13,6 +13,9 @@ __pycache__/
 # Relatórios gerados
 reports/
 
+# Logs
+logs/
+
 # Build/distribuição
 dist/
 build/
