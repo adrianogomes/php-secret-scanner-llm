@@ -97,6 +97,7 @@ def scan_path(
     recursive: bool = True,
     llm_provider: str = "mock",
     llm_model: str = "mock-model",
+    prompt_log_path: Path | None = None,
 ) -> list[Finding]:
     """
     Analisa um arquivo PHP ou diretório contendo arquivos PHP.
@@ -109,12 +110,13 @@ def scan_path(
 
     for php_file in php_files:
         findings.extend(
-            scan_file(
-                php_file,
-                llm_provider=llm_provider,
-                llm_model=llm_model,
-            )
+        scan_file(
+            php_file,
+            llm_provider=llm_provider,
+            llm_model=llm_model,
+            prompt_log_path=prompt_log_path,
         )
+)
 
     return findings
 
@@ -139,6 +141,7 @@ def scan_file(
     file_path: Path,
     llm_provider: str = "mock",
     llm_model: str = "mock-model",
+    prompt_log_path: Path | None = None,
 ) -> list[Finding]:
     """
     Analisa um arquivo PHP linha a linha.
@@ -155,6 +158,7 @@ def scan_file(
                 line=line,
                 llm_provider=llm_provider,
                 llm_model=llm_model,
+                prompt_log_path=prompt_log_path,
             )
         )
 
@@ -167,6 +171,7 @@ def scan_line(
     line: str,
     llm_provider: str = "mock",
     llm_model: str = "mock-model",
+    prompt_log_path: Path | None = None,
 ) -> list[Finding]:
     """
     Analisa uma única linha de código PHP.
@@ -251,6 +256,7 @@ def scan_line(
             variable_context=context.strip(),
             file_path=str(file_path),
             line_number=line_number,
+            prompt_log_path=prompt_log_path,
         )
 
         category = str(llm_result["category"])

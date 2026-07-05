@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 import os
 from typing import Any
+from datetime import UTC, datetime
+from pathlib import Path
 
 
 SUPPORTED_LLM_PROVIDERS = {"mock", "disabled", "openai"}
@@ -20,6 +22,7 @@ def classify_with_llm(
     variable_context: str = "",
     file_path: str = "",
     line_number: int | None = None,
+    prompt_log_path: Path | None = None,
 ) -> dict[str, str | bool | float]:
     """
     Classifica uma linha suspeita com apoio de LLM.
@@ -48,6 +51,7 @@ def classify_with_llm(
             variable_context=variable_context,
             file_path=file_path,
             line_number=line_number,
+            prompt_log_path=prompt_log_path,
         )
 
     return {
@@ -135,6 +139,7 @@ def classify_with_openai(
     variable_context: str = "",
     file_path: str = "",
     line_number: int | None = None,
+    prompt_log_path: Path | None = None,
 ) -> dict[str, str | bool | float]:
     """
     Classifica uma linha suspeita usando a API da OpenAI.
@@ -142,6 +147,26 @@ def classify_with_openai(
     A entrada enviada à API deve estar sanitizada.
     """
     api_key = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY")
+
+    system_instructions = build_system_instructions()
+    user_prompt = build_user_prompt(
+        code_line=code_line,
+        variable_context=variable_context,
+        file_path=file_path,
+        line_number=line_number,
+    )
+
+    write_prompt_log(
+        prompt_log_path=prompt_log_path,
+        provider="openai",
+        model=model,
+        file_path=file_path,
+        line_number=line_number,
+        sanitized_code_line=code_line,
+        system_instructions=system_instructions,
+        user_prompt=user_prompt,
+        sent_to_provider=False,
+    )
 
     if not api_key:
         return {
@@ -169,15 +194,30 @@ def classify_with_openai(
     try:
         client = OpenAI(api_key=api_key)
 
+        system_instructions = build_system_instructions()
+        user_prompt = build_user_prompt(
+            code_line=code_line,
+            variable_context=variable_context,
+            file_path=file_path,
+            line_number=line_number,
+        )
+
+        write_prompt_log(
+            prompt_log_path=prompt_log_path,
+            provider="openai",
+            model=model,
+            file_path=file_path,
+            line_number=line_number,
+            sanitized_code_line=code_line,
+            system_instructions=system_instructions,
+            user_prompt=user_prompt,
+            sent_to_provider=True,
+        )
+
         response = client.responses.create(
             model=model,
-            instructions=build_system_instructions(),
-            input=build_user_prompt(
-                code_line=code_line,
-                variable_context=variable_context,
-                file_path=file_path,
-                line_number=line_number,
-            ),
+            instructions=system_instructions,
+            input=user_prompt,
         )
 
         return parse_llm_response(response.output_text)
@@ -339,3 +379,39 @@ def normalize_confidence(value: Any) -> float:
         return 0.0
 
     return max(0.0, min(confidence, 1.0))
+
+def write_prompt_log(
+    prompt_log_path: Path | None,
+    provider: str,
+    model: str,
+    file_path: str,
+    line_number: int | None,
+    sanitized_code_line: str,
+    system_instructions: str,
+    user_prompt: str,
+    sent_to_provider: bool,
+) -> None:
+    """
+    Registra em JSONL o prompt sanitizado preparado/enviado à LLM.
+
+    O log não deve conter chave de API nem valor sensível bruto.
+    """
+    if prompt_log_path is None:
+        return
+
+    prompt_log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    entry = {
+        "timestamp_utc": datetime.now(UTC).isoformat(),
+        "provider": provider,
+        "model": model,
+        "file_path": file_path,
+        "line_number": line_number,
+        "sent_to_provider": sent_to_provider,
+        "sanitized_code_line": sanitized_code_line,
+        "system_instructions": system_instructions,
+        "user_prompt": user_prompt,
+    }
+
+    with prompt_log_path.open("a", encoding="utf-8") as file:
+        file.write(json.dumps(entry, ensure_ascii=False) + "\n")

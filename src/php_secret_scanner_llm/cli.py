@@ -132,6 +132,16 @@ def main(
             help="Exibe informações detalhadas durante a execução.",
         ),
     ] = False,
+    llm_prompt_log: Annotated[
+        Path | None,
+        typer.Option(
+            "--llm-prompt-log",
+            help=(
+                "Caminho do arquivo JSONL para registrar os prompts sanitizados "
+                "preparados/enviados à LLM."
+            ),
+        ),
+    ] = None,
 ) -> None:
     """
     Executa a análise de arquivos PHP em busca de possíveis segredos expostos.
@@ -153,6 +163,7 @@ def main(
         console.print(f"- LLM provider: {selected_provider}")
         console.print(f"- LLM model: {selected_model}")
         console.print(f"- Busca recursiva: {recursive}")
+        console.print(f"- Log de prompts da LLM: {llm_prompt_log or 'desativado'}")
 
     if selected_provider == "disabled":
         console.print(
@@ -179,6 +190,7 @@ def main(
         recursive=recursive,
         llm_provider=selected_provider,
         llm_model=selected_model,
+        prompt_log_path=llm_prompt_log,
     )
 
     report_content = generate_report(
@@ -186,6 +198,8 @@ def main(
         analyzed_path=input_path,
         output_path=output,
         analyzed_files=analyzed_files,
+        llm_provider=selected_provider,
+        llm_model=selected_model,
     )
 
     write_report(
@@ -196,6 +210,11 @@ def main(
     console.print(
         f"[green]Relatório gerado com sucesso:[/green] {output}"
     )
+
+    if llm_prompt_log is not None:
+        console.print(
+            f"[blue]Log de prompts da LLM:[/blue] {llm_prompt_log}"
+        )
 
     if findings:
         console.print(

@@ -16,6 +16,8 @@ def generate_report(
     analyzed_path: Path,
     output_path: Path,
     analyzed_files: list[Path] | None = None,
+    llm_provider: str = "mock",
+    llm_model: str = "mock-model",
 ) -> str:
     """
     Gera o relatório no formato adequado com base na extensão do arquivo de saída.
@@ -27,6 +29,8 @@ def generate_report(
             findings=findings,
             analyzed_path=analyzed_path,
             analyzed_files=analyzed_files,
+            llm_provider=llm_provider,
+            llm_model=llm_model,
         )
 
     if suffix == ".html":
@@ -34,6 +38,8 @@ def generate_report(
             findings=findings,
             analyzed_path=analyzed_path,
             analyzed_files=analyzed_files,
+            llm_provider=llm_provider,
+            llm_model=llm_model,
         )
 
     raise ValueError(f"Formato de relatório não suportado: {suffix}")
@@ -51,6 +57,8 @@ def generate_markdown_report(
     findings: list[Finding],
     analyzed_path: Path,
     analyzed_files: list[Path] | None = None,
+    llm_provider: str = "mock",
+    llm_model: str = "mock-model",
 ) -> str:
     """
     Gera o conteúdo do relatório Markdown.
@@ -71,6 +79,8 @@ def generate_markdown_report(
         "## Resumo geral",
         "",
         f"- **Caminho analisado:** `{format_path(analyzed_path)}`",
+        f"- **Provedor de LLM:** `{llm_provider}`",
+        f"- **Modelo de LLM:** `{llm_model}`",
         f"- **Arquivos PHP analisados:** {len(all_analyzed_files)}",
         f"- **Arquivos com achados:** {len(findings_by_file)}",
         f"- **Arquivos sem achados:** {len(files_without_findings)}",
@@ -136,6 +146,8 @@ def generate_html_report(
     findings: list[Finding],
     analyzed_path: Path,
     analyzed_files: list[Path] | None = None,
+    llm_provider: str = "mock",
+    llm_model: str = "mock-model",
 ) -> str:
     """
     Gera o conteúdo do relatório HTML.
@@ -161,6 +173,8 @@ def generate_html_report(
 
     summary_cards = [
         build_summary_card("Caminho analisado", format_path(analyzed_path)),
+        build_summary_card("Provedor de LLM", llm_provider),
+        build_summary_card("Modelo de LLM", llm_model),
         build_summary_card("Arquivos PHP analisados", str(len(all_analyzed_files))),
         build_summary_card("Total de achados", str(total_findings)),
         build_summary_card("Arquivos com achados", str(len(findings_by_file))),
