@@ -1,5 +1,111 @@
+from pathlib import Path
+from typing import Annotated
+
 import typer
+from dotenv import load_dotenv
+from rich.console import Console
 
 app = typer.Typer(
-    help="Ferramenta CLI para detecção de possíveis segredos expostos em arquivos PHP."
+    help="Ferramenta CLI para detecção de possíveis segredos expostos em arquivos PHP.",
+    no_args_is_help=True,
+    add_completion=False,
 )
+
+console = Console()
+
+
+def _validate_input_path(input_path: Path, recursive: bool) -> None:
+    if not input_path.exists():
+        raise typer.BadParameter(f"O caminho informado não existe: {input_path}")
+
+    if input_path.is_file() and input_path.suffix.lower() != ".php":
+        raise typer.BadParameter("O arquivo de entrada deve ter extensão .php")
+
+    if input_path.is_dir():
+        pattern = "**/*.php" if recursive else "*.php"
+        php_files = list(input_path.glob(pattern))
+
+        if not php_files:
+            raise typer.BadParameter(
+                "O diretório informado não contém arquivos .php "
+                "considerando a configuração atual de busca."
+            )
+
+
+def _validate_output_path(output_path: Path) -> None:
+    if output_path.exists() and output_path.is_dir():
+        raise typer.BadParameter("O caminho de saída não pode ser um diretório.")
+
+    if output_path.suffix.lower() != ".md":
+        raise typer.BadParameter("O relatório de saída deve ter extensão .md")
+
+
+@app.command()
+def main(
+    input_path: Annotated[
+        Path,
+        typer.Argument(
+            help="Arquivo PHP ou diretório contendo arquivos PHP a serem analisados.",
+        ),
+    ],
+    output: Annotated[
+        Path,
+        typer.Option(
+            "--output",
+            "-o",
+            help="Caminho do relatório Markdown de saída.",
+        ),
+    ],
+    llm_provider: Annotated[
+        str | None,
+        typer.Option(
+            "--llm-provider",
+            help="Provedor de LLM. Exemplo: mock, openai, gemini, anthropic ou ollama.",
+        ),
+    ] = None,
+    llm_model: Annotated[
+        str | None,
+        typer.Option(
+            "--llm-model",
+            help="Modelo de LLM a ser utilizado.",
+        ),
+    ] = None,
+    recursive: Annotated[
+        bool,
+        typer.Option(
+            "--recursive/--no-recursive",
+            help="Busca arquivos PHP recursivamente quando a entrada for um diretório.",
+        ),
+    ] = True,
+    verbose: Annotated[
+        bool,
+        typer.Option(
+            "--verbose",
+            "-v",
+            help="Exibe informações detalhadas durante a execução.",
+        ),
+    ] = False,
+) -> None:
+    """
+    Executa a análise de arquivos PHP em busca de possíveis segredos expostos.
+    """
+    load_dotenv()
+
+    _validate_input_path(input_path, recursive)
+    _validate_output_path(output)
+
+    selected_provider = llm_provider or "mock"
+    selected_model = llm_model or "mock-model"
+
+    if verbose:
+        console.print("[bold]Configuração da execução:[/bold]")
+        console.print(f"- Entrada: {input_path}")
+        console.print(f"- Saída: {output}")
+        console.print(f"- LLM provider: {selected_provider}")
+        console.print(f"- LLM model: {selected_model}")
+        console.print(f"- Busca recursiva: {recursive}")
+
+    console.print(
+        "[yellow]CLI configurada com sucesso. "
+        "A implementação da análise será feita na Etapa 3.[/yellow]"
+    )
