@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
-php-secret-scan = "php_secret_scanner.cli:app"
+php-secret-scan = "php_secret_scanner_llm.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.9.4,<0.10.0"]
