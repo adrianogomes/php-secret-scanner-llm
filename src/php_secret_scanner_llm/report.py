@@ -68,12 +68,37 @@ def generate_markdown_report(
     lines: list[str] = [
         "# Relatório de Segredos Expostos",
         "",
-        f"**Caminho analisado:** `{format_path(analyzed_path)}`",
-        f"**Arquivos PHP analisados:** {len(all_analyzed_files)}",
-        f"**Arquivos com achados:** {len(findings_by_file)}",
-        f"**Arquivos sem achados:** {len(files_without_findings)}",
+        "## Resumo geral",
+        "",
+        f"- **Caminho analisado:** `{format_path(analyzed_path)}`",
+        f"- **Arquivos PHP analisados:** {len(all_analyzed_files)}",
+        f"- **Arquivos com achados:** {len(findings_by_file)}",
+        f"- **Arquivos sem achados:** {len(files_without_findings)}",
+        f"- **Total de achados:** {len(findings)}",
         "",
     ]
+
+    lines.extend(
+        [
+            "## Arquivos analisados sem achados",
+            "",
+        ]
+    )
+
+    if files_without_findings:
+        for file_path in files_without_findings:
+            lines.append(f"- `{format_path(file_path)}`")
+    else:
+        lines.append("Nenhum arquivo sem achados.")
+
+    lines.append("")
+
+    lines.extend(
+        [
+            "## Arquivos analisados com achados",
+            "",
+        ]
+    )
 
     if not findings:
         lines.extend(
@@ -82,29 +107,12 @@ def generate_markdown_report(
                 "",
             ]
         )
-
-    if files_without_findings:
-        lines.extend(
-            [
-                "## Arquivos analisados sem achados",
-                "",
-            ]
-        )
-
-        for file_path in files_without_findings:
-            lines.append(f"- `{format_path(file_path)}`")
-
-        lines.append("")
-
-    if not findings:
         return "\n".join(lines)
-
-    findings_by_file = group_findings_by_file(findings)
 
     for file_path, file_findings in findings_by_file.items():
         lines.extend(
             [
-                f"## Arquivo analisado: `{format_path(file_path)}`",
+                f"### Arquivo: `{format_path(file_path)}`",
                 "",
                 "| Linha | Categoria | Trecho sanitizado | Justificativa |",
                 "|------:|-----------|-------------------|---------------|",
@@ -123,7 +131,6 @@ def generate_markdown_report(
         lines.append("")
 
     return "\n".join(lines)
-
 
 def generate_html_report(
     findings: list[Finding],
@@ -166,20 +173,9 @@ def generate_html_report(
         files_without_findings
     )
 
-    if findings:
-        findings_sections = "\n".join(
-            build_html_file_section(file_path, file_findings)
-            for file_path, file_findings in findings_by_file.items()
-        )
-    else:
-        findings_sections = """
-        <section class="empty-state">
-            <h2>Nenhum segredo encontrado</h2>
-            <p>
-                Não foram identificados indícios de segredos expostos nos arquivos analisados.
-            </p>
-        </section>
-        """
+    files_with_findings_section = build_files_with_findings_section(
+        findings_by_file
+    )
 
     css = load_report_css()
 
@@ -211,7 +207,7 @@ def generate_html_report(
 
         {files_without_findings_section}
 
-        {findings_sections}
+        {files_with_findings_section}
 
         <p class="footer">
             Os trechos identificados foram sanitizados para evitar a exposição integral de valores sensíveis.
@@ -268,7 +264,7 @@ def build_html_file_section(
     file_findings: list[Finding],
 ) -> str:
     """
-    Monta a seção HTML de achados por arquivo.
+    Monta o bloco HTML de achados de um arquivo.
     """
     rows = "\n".join(
         build_html_finding_row(finding)
@@ -276,8 +272,8 @@ def build_html_file_section(
     )
 
     return f"""
-    <section>
-        <h2>Arquivo analisado: <code>{escape(format_path(file_path))}</code></h2>
+    <article class="file-finding-card">
+        <h3>Arquivo: <code>{escape(format_path(file_path))}</code></h3>
 
         <table>
             <thead>
@@ -292,9 +288,8 @@ def build_html_file_section(
                 {rows}
             </tbody>
         </table>
-    </section>
+    </article>
     """
-
 
 def build_html_finding_row(finding: Finding) -> str:
     """
@@ -359,7 +354,15 @@ def build_files_without_findings_section(files_without_findings: list[Path]) -> 
     Monta a seção HTML de arquivos analisados sem achados.
     """
     if not files_without_findings:
-        return ""
+        return """
+        <section class="section-group section-group-ok">
+            <div class="section-heading">
+                <span class="section-label section-label-ok">Sem achados</span>
+                <h2>Arquivos analisados sem achados</h2>
+            </div>
+            <p>Todos os arquivos analisados apresentaram algum achado ou nenhum arquivo foi analisado sem achados.</p>
+        </section>
+        """
 
     items = "\n".join(
         f"<li><code>{escape(format_path(file_path))}</code></li>"
@@ -367,18 +370,60 @@ def build_files_without_findings_section(files_without_findings: list[Path]) -> 
     )
 
     return f"""
-    <section class="empty-state">
-        <h2>Arquivos analisados sem achados</h2>
-        <p>
+    <section class="section-group section-group-ok">
+        <div class="section-heading">
+            <span class="section-label section-label-ok">Sem achados</span>
+            <h2>Arquivos analisados sem achados</h2>
+        </div>
+
+        <p class="section-intro">
             Os arquivos abaixo foram analisados, mas não apresentaram indícios
             de segredos expostos.
         </p>
+
         <ul class="category-list">
             {items}
         </ul>
     </section>
     """
 
+def build_files_with_findings_section(
+    findings_by_file: dict[Path, list[Finding]],
+) -> str:
+    """
+    Monta a seção HTML de arquivos analisados com achados.
+    """
+    if not findings_by_file:
+        return """
+        <section class="section-group section-group-warning">
+            <div class="section-heading">
+                <span class="section-label section-label-warning">Com achados</span>
+                <h2>Arquivos analisados com achados</h2>
+            </div>
+            <p>Nenhum arquivo analisado apresentou indícios de segredos expostos.</p>
+        </section>
+        """
+
+    file_sections = "\n".join(
+        build_html_file_section(file_path, file_findings)
+        for file_path, file_findings in findings_by_file.items()
+    )
+
+    return f"""
+    <section class="section-group section-group-warning">
+        <div class="section-heading">
+            <span class="section-label section-label-warning">Com achados</span>
+            <h2>Arquivos analisados com achados</h2>
+        </div>
+
+        <p class="section-intro">
+            Os arquivos abaixo apresentaram possíveis segredos expostos.
+            Os valores foram mascarados no relatório.
+        </p>
+
+        {file_sections}
+    </section>
+    """
 
 def format_path(path: Path) -> str:
     """
