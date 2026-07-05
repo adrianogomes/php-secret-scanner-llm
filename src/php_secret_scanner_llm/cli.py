@@ -8,10 +8,7 @@ import typer
 from dotenv import load_dotenv
 from rich.console import Console
 
-from php_secret_scanner_llm.report import (
-    generate_markdown_report,
-    write_markdown_report,
-)
+from php_secret_scanner_llm.report import generate_report, write_report
 from php_secret_scanner_llm.scanner import scan_path
 
 app = typer.Typer(
@@ -45,8 +42,10 @@ def _validate_output_path(output_path: Path) -> None:
     if output_path.exists() and output_path.is_dir():
         raise typer.BadParameter("O caminho de saída não pode ser um diretório.")
 
-    if output_path.suffix.lower() != ".md":
-        raise typer.BadParameter("O relatório de saída deve ter extensão .md")
+    if output_path.suffix.lower() not in {".md", ".html"}:
+        raise typer.BadParameter(
+            "O relatório de saída deve ter extensão .md ou .html"
+        )
 
 
 @app.command()
@@ -62,7 +61,7 @@ def main(
         typer.Option(
             "--output",
             "-o",
-            help="Caminho do relatório Markdown de saída.",
+            help="Caminho do relatório de saída. Formatos suportados: .md e .html.",
         ),
     ],
     llm_provider: Annotated[
@@ -127,12 +126,13 @@ def main(
         llm_model=selected_model,
     )
 
-    report_content = generate_markdown_report(
+    report_content = generate_report(
         findings=findings,
         analyzed_path=input_path,
+        output_path=output,
     )
 
-    write_markdown_report(
+    write_report(
         content=report_content,
         output_path=output,
     )
