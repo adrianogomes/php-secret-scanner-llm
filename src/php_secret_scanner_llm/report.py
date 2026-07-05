@@ -15,6 +15,7 @@ def generate_report(
     findings: list[Finding],
     analyzed_path: Path,
     output_path: Path,
+    analyzed_files: list[Path] | None = None,
 ) -> str:
     """
     Gera o relatório no formato adequado com base na extensão do arquivo de saída.
@@ -25,12 +26,14 @@ def generate_report(
         return generate_markdown_report(
             findings=findings,
             analyzed_path=analyzed_path,
+            analyzed_files=analyzed_files,
         )
 
     if suffix == ".html":
         return generate_html_report(
             findings=findings,
             analyzed_path=analyzed_path,
+            analyzed_files=analyzed_files,
         )
 
     raise ValueError(f"Formato de relatório não suportado: {suffix}")
@@ -47,14 +50,28 @@ def write_report(content: str, output_path: Path) -> None:
 def generate_markdown_report(
     findings: list[Finding],
     analyzed_path: Path,
+    analyzed_files: list[Path] | None = None,
 ) -> str:
     """
     Gera o conteúdo do relatório Markdown.
     """
+    all_analyzed_files = normalize_analyzed_files(
+        analyzed_files=analyzed_files,
+        findings=findings,
+    )
+    findings_by_file = group_findings_by_file(findings)
+    files_without_findings = get_files_without_findings(
+        analyzed_files=all_analyzed_files,
+        findings_by_file=findings_by_file,
+    )
+
     lines: list[str] = [
         "# Relatório de Segredos Expostos",
         "",
         f"**Caminho analisado:** `{format_path(analyzed_path)}`",
+        f"**Arquivos PHP analisados:** {len(all_analyzed_files)}",
+        f"**Arquivos com achados:** {len(findings_by_file)}",
+        f"**Arquivos sem achados:** {len(files_without_findings)}",
         "",
     ]
 
@@ -65,6 +82,21 @@ def generate_markdown_report(
                 "",
             ]
         )
+
+    if files_without_findings:
+        lines.extend(
+            [
+                "## Arquivos analisados sem achados",
+                "",
+            ]
+        )
+
+        for file_path in files_without_findings:
+            lines.append(f"- `{format_path(file_path)}`")
+
+        lines.append("")
+
+    if not findings:
         return "\n".join(lines)
 
     findings_by_file = group_findings_by_file(findings)
@@ -96,12 +128,21 @@ def generate_markdown_report(
 def generate_html_report(
     findings: list[Finding],
     analyzed_path: Path,
+    analyzed_files: list[Path] | None = None,
 ) -> str:
     """
     Gera o conteúdo do relatório HTML.
     """
     total_findings = len(findings)
+    all_analyzed_files = normalize_analyzed_files(
+        analyzed_files=analyzed_files,
+        findings=findings,
+    )
     findings_by_file = group_findings_by_file(findings)
+    files_without_findings = get_files_without_findings(
+        analyzed_files=all_analyzed_files,
+        findings_by_file=findings_by_file,
+    )
     category_counter = Counter(finding.category for finding in findings)
 
     status_class = "status-warning" if findings else "status-ok"
@@ -113,11 +154,17 @@ def generate_html_report(
 
     summary_cards = [
         build_summary_card("Caminho analisado", format_path(analyzed_path)),
+        build_summary_card("Arquivos PHP analisados", str(len(all_analyzed_files))),
         build_summary_card("Total de achados", str(total_findings)),
         build_summary_card("Arquivos com achados", str(len(findings_by_file))),
+        build_summary_card("Arquivos sem achados", str(len(files_without_findings))),
     ]
 
     category_summary = build_category_summary(category_counter)
+
+    files_without_findings_section = build_files_without_findings_section(
+        files_without_findings
+    )
 
     if findings:
         findings_sections = "\n".join(
@@ -161,6 +208,8 @@ def generate_html_report(
         </div>
 
         {category_summary}
+
+        {files_without_findings_section}
 
         {findings_sections}
 
@@ -271,6 +320,64 @@ def group_findings_by_file(findings: list[Finding]) -> dict[Path, list[Finding]]
         grouped_findings[finding.file_path].append(finding)
 
     return dict(sorted(grouped_findings.items(), key=lambda item: str(item[0])))
+
+def normalize_analyzed_files(
+    analyzed_files: list[Path] | None,
+    findings: list[Finding],
+) -> list[Path]:
+    """
+    Normaliza a lista de arquivos analisados.
+
+    Caso a lista não seja informada, usa os arquivos presentes nos achados.
+    """
+    if analyzed_files:
+        files = analyzed_files
+    else:
+        files = [finding.file_path for finding in findings]
+
+    return sorted(dict.fromkeys(files), key=lambda path: str(path))
+
+
+def get_files_without_findings(
+    analyzed_files: list[Path],
+    findings_by_file: dict[Path, list[Finding]],
+) -> list[Path]:
+    """
+    Retorna os arquivos analisados que não tiveram achados.
+    """
+    files_with_findings = set(findings_by_file.keys())
+
+    return [
+        file_path
+        for file_path in analyzed_files
+        if file_path not in files_with_findings
+    ]
+
+
+def build_files_without_findings_section(files_without_findings: list[Path]) -> str:
+    """
+    Monta a seção HTML de arquivos analisados sem achados.
+    """
+    if not files_without_findings:
+        return ""
+
+    items = "\n".join(
+        f"<li><code>{escape(format_path(file_path))}</code></li>"
+        for file_path in files_without_findings
+    )
+
+    return f"""
+    <section class="empty-state">
+        <h2>Arquivos analisados sem achados</h2>
+        <p>
+            Os arquivos abaixo foram analisados, mas não apresentaram indícios
+            de segredos expostos.
+        </p>
+        <ul class="category-list">
+            {items}
+        </ul>
+    </section>
+    """
 
 
 def format_path(path: Path) -> str:

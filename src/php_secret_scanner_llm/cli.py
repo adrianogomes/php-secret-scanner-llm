@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 from rich.console import Console
 
 from php_secret_scanner_llm.report import generate_report, write_report
-from php_secret_scanner_llm.scanner import scan_path
+from php_secret_scanner_llm.scanner import collect_php_files, scan_path
 
 app = typer.Typer(
     help="Ferramenta CLI para detecção de possíveis segredos expostos em arquivos PHP.",
@@ -119,6 +119,11 @@ def main(
             "A análise usará a camada simulada do MVP.[/yellow]"
         )
 
+    analyzed_files = collect_php_files(
+        input_path=input_path,
+        recursive=recursive,
+    )
+
     findings = scan_path(
         input_path=input_path,
         recursive=recursive,
@@ -130,6 +135,7 @@ def main(
         findings=findings,
         analyzed_path=input_path,
         output_path=output,
+        analyzed_files=analyzed_files,
     )
 
     write_report(
