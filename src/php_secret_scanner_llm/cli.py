@@ -1,9 +1,18 @@
+from __future__ import annotations
+
+import os
 from pathlib import Path
 from typing import Annotated
 
 import typer
 from dotenv import load_dotenv
 from rich.console import Console
+
+from php_secret_scanner_llm.report import (
+    generate_markdown_report,
+    write_markdown_report,
+)
+from php_secret_scanner_llm.scanner import scan_path
 
 app = typer.Typer(
     help="Ferramenta CLI para detecção de possíveis segredos expostos em arquivos PHP.",
@@ -94,8 +103,8 @@ def main(
     _validate_input_path(input_path, recursive)
     _validate_output_path(output)
 
-    selected_provider = llm_provider or "mock"
-    selected_model = llm_model or "mock-model"
+    selected_provider = llm_provider or os.getenv("LLM_PROVIDER", "mock")
+    selected_model = llm_model or os.getenv("LLM_MODEL", "mock-model")
 
     if verbose:
         console.print("[bold]Configuração da execução:[/bold]")
@@ -105,7 +114,38 @@ def main(
         console.print(f"- LLM model: {selected_model}")
         console.print(f"- Busca recursiva: {recursive}")
 
-    console.print(
-        "[yellow]CLI configurada com sucesso. "
-        "A implementação da análise será feita na Etapa 3.[/yellow]"
+    if selected_provider != "mock":
+        console.print(
+            "[yellow]Aviso: a integração real com API de LLM ainda não foi implementada. "
+            "A análise usará a camada simulada do MVP.[/yellow]"
+        )
+
+    findings = scan_path(
+        input_path=input_path,
+        recursive=recursive,
+        llm_provider=selected_provider,
+        llm_model=selected_model,
     )
+
+    report_content = generate_markdown_report(
+        findings=findings,
+        analyzed_path=input_path,
+    )
+
+    write_markdown_report(
+        content=report_content,
+        output_path=output,
+    )
+
+    console.print(
+        f"[green]Relatório gerado com sucesso:[/green] {output}"
+    )
+
+    if findings:
+        console.print(
+            f"[yellow]{len(findings)} possível(is) segredo(s) exposto(s) identificado(s).[/yellow]"
+        )
+    else:
+        console.print(
+            "[green]Nenhum indício de segredo exposto foi identificado.[/green]"
+        )
