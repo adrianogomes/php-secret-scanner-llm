@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from html import escape
+from importlib.resources import files
 from pathlib import Path
 
 from php_secret_scanner_llm.scanner import Finding
@@ -133,169 +134,15 @@ def generate_html_report(
         </section>
         """
 
+    css = load_report_css()
+
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="utf-8">
     <title>Relatório de Segredos Expostos</title>
     <style>
-        :root {{
-            --bg: #f6f8fa;
-            --card: #ffffff;
-            --text: #24292f;
-            --muted: #57606a;
-            --border: #d0d7de;
-            --danger: #cf222e;
-            --warning: #9a6700;
-            --success: #1a7f37;
-            --code-bg: #f6f8fa;
-            --header: #0f172a;
-        }}
-
-        body {{
-            margin: 0;
-            padding: 0;
-            background: var(--bg);
-            color: var(--text);
-            font-family: Arial, Helvetica, sans-serif;
-            line-height: 1.5;
-        }}
-
-        main {{
-            max-width: 1180px;
-            margin: 0 auto;
-            padding: 32px 20px 48px;
-        }}
-
-        header {{
-            background: var(--header);
-            color: white;
-            padding: 28px 32px;
-            border-radius: 14px;
-            margin-bottom: 24px;
-        }}
-
-        header h1 {{
-            margin: 0 0 8px;
-            font-size: 28px;
-        }}
-
-        header p {{
-            margin: 0;
-            color: #cbd5e1;
-        }}
-
-        .status {{
-            padding: 16px 20px;
-            border-radius: 12px;
-            margin-bottom: 24px;
-            font-weight: bold;
-            border: 1px solid var(--border);
-            background: var(--card);
-        }}
-
-        .status-warning {{
-            color: var(--warning);
-            border-left: 6px solid var(--warning);
-        }}
-
-        .status-ok {{
-            color: var(--success);
-            border-left: 6px solid var(--success);
-        }}
-
-        .summary {{
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 16px;
-            margin-bottom: 24px;
-        }}
-
-        .card {{
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 18px;
-        }}
-
-        .card .label {{
-            color: var(--muted);
-            font-size: 13px;
-            margin-bottom: 6px;
-        }}
-
-        .card .value {{
-            font-size: 20px;
-            font-weight: bold;
-            overflow-wrap: anywhere;
-        }}
-
-        section {{
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 24px;
-        }}
-
-        section h2 {{
-            margin-top: 0;
-            font-size: 20px;
-        }}
-
-        table {{
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 12px;
-            font-size: 14px;
-        }}
-
-        th, td {{
-            border: 1px solid var(--border);
-            padding: 10px 12px;
-            vertical-align: top;
-        }}
-
-        th {{
-            background: #f3f4f6;
-            text-align: left;
-        }}
-
-        td.line {{
-            text-align: right;
-            white-space: nowrap;
-            width: 70px;
-        }}
-
-        td.category {{
-            width: 180px;
-            font-weight: bold;
-        }}
-
-        code {{
-            display: inline-block;
-            max-width: 100%;
-            padding: 3px 6px;
-            background: var(--code-bg);
-            border-radius: 6px;
-            font-family: Consolas, Monaco, monospace;
-            overflow-wrap: anywhere;
-        }}
-
-        .empty-state {{
-            border-left: 6px solid var(--success);
-        }}
-
-        .category-list {{
-            margin: 0;
-            padding-left: 20px;
-        }}
-
-        .footer {{
-            color: var(--muted);
-            font-size: 13px;
-            margin-top: 32px;
-        }}
+        {css}
     </style>
 </head>
 <body>
@@ -325,6 +172,13 @@ def generate_html_report(
 </html>
 """
 
+def load_report_css() -> str:
+    """
+    Carrega o CSS utilizado no relatório HTML.
+    """
+    return files("php_secret_scanner_llm.assets").joinpath("report.css").read_text(
+        encoding="utf-8"
+    )
 
 def build_summary_card(label: str, value: str) -> str:
     """
