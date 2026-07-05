@@ -47,6 +47,45 @@ def _validate_output_path(output_path: Path) -> None:
             "O relatório de saída deve ter extensão .md ou .html"
         )
 
+def _validate_llm_provider(provider: str) -> None:
+    supported_providers = {"mock", "disabled", "openai"}
+
+    if provider not in supported_providers:
+        raise typer.BadParameter(
+            "Provedor de LLM inválido. "
+            "Use um dos valores: mock, disabled ou openai."
+        )
+
+
+def _default_model_for_provider(provider: str) -> str:
+    if provider == "openai":
+        return "gpt-5.5"
+
+    return "mock-model"
+
+
+def _resolve_llm_config(
+    llm_provider: str | None,
+    llm_model: str | None,
+) -> tuple[str, str]:
+    selected_provider = (
+        llm_provider
+        or os.getenv("LLM_PROVIDER")
+        or "mock"
+    ).strip().lower()
+
+    _validate_llm_provider(selected_provider)
+
+    selected_model = (
+        llm_model
+        or os.getenv("LLM_MODEL")
+        or _default_model_for_provider(selected_provider)
+    ).strip()
+
+    if selected_provider == "openai" and selected_model == "mock-model":
+        selected_model = _default_model_for_provider(selected_provider)
+
+    return selected_provider, selected_model
 
 @app.command()
 def main(
@@ -102,8 +141,10 @@ def main(
     _validate_input_path(input_path, recursive)
     _validate_output_path(output)
 
-    selected_provider = llm_provider or os.getenv("LLM_PROVIDER", "mock")
-    selected_model = llm_model or os.getenv("LLM_MODEL", "mock-model")
+    selected_provider, selected_model = _resolve_llm_config(
+        llm_provider=llm_provider,
+        llm_model=llm_model,
+    )
 
     if verbose:
         console.print("[bold]Configuração da execução:[/bold]")
@@ -113,10 +154,19 @@ def main(
         console.print(f"- LLM model: {selected_model}")
         console.print(f"- Busca recursiva: {recursive}")
 
-    if selected_provider != "mock":
+    if selected_provider == "disabled":
         console.print(
-            "[yellow]Aviso: a integração real com API de LLM ainda não foi implementada. "
-            "A análise usará a camada simulada do MVP.[/yellow]"
+            "[yellow]Aviso: uso de LLM desativado. "
+            "A análise usará apenas heurísticas.[/yellow]"
+        )
+
+    if selected_provider == "openai" and not (
+        os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY")
+    ):
+        console.print(
+            "[yellow]Aviso: provedor OpenAI selecionado, mas nenhuma chave foi encontrada "
+            "em LLM_API_KEY ou OPENAI_API_KEY. "
+            "A ferramenta continuará com heurísticas e fallback local.[/yellow]"
         )
 
     analyzed_files = collect_php_files(

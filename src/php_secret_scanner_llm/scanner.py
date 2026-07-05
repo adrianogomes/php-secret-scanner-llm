@@ -239,10 +239,18 @@ def scan_line(
         if not SENSITIVE_NAME_PATTERN.search(context):
             continue
 
-        llm_result = classify_with_llm(
+        sanitized_snippet = sanitize_assignment_value(
             stripped_line,
+            value,
+        )
+
+        llm_result = classify_with_llm(
+            sanitized_snippet,
             provider=llm_provider,
             model=llm_model,
+            variable_context=context.strip(),
+            file_path=str(file_path),
+            line_number=line_number,
         )
 
         category = str(llm_result["category"])
@@ -260,10 +268,7 @@ def scan_line(
                 file_path=file_path,
                 line_number=line_number,
                 category=category,
-                sanitized_snippet=sanitize_assignment_value(
-                    stripped_line,
-                    value,
-                ),
+                sanitized_snippet=sanitized_snippet,
                 justification=justification,
             )
         )
