@@ -99,8 +99,13 @@ php-secret-scanner-llm/
 ├── .gitignore
 ├── .python-version
 ├── README.md
+├── CONTRIBUTING.md
+├── ROADMAP.md
 ├── pyproject.toml
 ├── uv.lock
+│
+├── docs/
+│   └── testes.md
 │
 ├── examples/
 │   ├── safe_example.php
@@ -145,6 +150,113 @@ Observação: os diretórios `reports/` e `logs/` podem ser criados automaticame
 | `assets/report.css` | Define o estilo visual do relatório HTML. |
 | `examples/` | Contém arquivos PHP fictícios para testes manuais. |
 | `teste.md` | Documenta os testes de reprodutibilidade do artefato. |
+
+---
+
+## Instalação do ambiente Python e uv
+
+Esta seção descreve como preparar o ambiente necessário para executar o artefato.
+
+O projeto foi desenvolvido considerando:
+
+- Python `>=3.13`;
+- gerenciador de projetos e dependências `uv`;
+- execução da CLI por meio de `uv run`.
+
+### 1. Verificar se o Python está instalado
+
+No terminal, execute:
+
+```powershell
+python --version
+```
+
+ou:
+
+```powershell
+py --version
+```
+
+O projeto requer Python `>=3.13`.
+
+Caso o Python não esteja instalado, ele pode ser obtido pelo site oficial:
+
+```text
+https://www.python.org/downloads/
+```
+
+No Windows, durante a instalação, é recomendável marcar a opção para adicionar o Python ao `PATH`, quando disponível.
+
+### 2. Instalar o uv
+
+No Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+No macOS ou Linux:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Após a instalação, confirme a versão:
+
+```powershell
+uv --version
+```
+
+### 3. Instalar Python com uv, se necessário
+
+Também é possível instalar uma versão específica do Python usando o próprio `uv`:
+
+```powershell
+uv python install 3.13
+```
+
+Para listar versões instaladas ou disponíveis:
+
+```powershell
+uv python list
+```
+
+### 4. Clonar o repositório
+
+```powershell
+git clone <URL_DO_REPOSITORIO>
+cd php-secret-scanner-llm
+```
+
+### 5. Sincronizar dependências do projeto
+
+```powershell
+uv sync
+```
+
+Esse comando cria ou atualiza o ambiente virtual local e instala as dependências definidas no `pyproject.toml` e no `uv.lock`.
+
+### 6. Validar a instalação
+
+Execute:
+
+```powershell
+uv run php-secret-scan --help
+```
+
+Resultado esperado: a CLI deve exibir a ajuda da ferramenta, incluindo opções como `--output`, `--llm-provider`, `--llm-model`, `--recursive`, `--no-recursive`, `--verbose` e `--llm-prompt-log`.
+
+### 7. Executar um teste rápido
+
+```powershell
+uv run php-secret-scan examples --output reports/relatorio.html --llm-provider mock --verbose
+```
+
+Se o comando finalizar com sucesso, o relatório HTML será gerado em:
+
+```text
+reports/relatorio.html
+```
 
 ---
 
@@ -613,4 +725,16 @@ Todos os direitos são reservados ao autor.
 Não é permitido o uso comercial deste software, de seu código-fonte, documentação, relatórios, exemplos ou quaisquer partes do projeto sem autorização prévia e expressa do autor.
 
 O uso deste artefato somente é permitido para fins acadêmicos, educacionais ou de estudo, desde que preservados os créditos de autoria e esta declaração de licença.
+
+---
+
+## Documentação complementar
+
+Além deste `README.md`, o repositório possui documentos auxiliares:
+
+| Documento | Finalidade |
+|---|---|
+| `docs/testes.md` | Descreve os testes manuais de reprodutibilidade do artefato. |
+| `CONTRIBUTING.md` | Apresenta orientações para contribuição, padronização, testes e cuidados de segurança. |
+| `ROADMAP.md` | Lista melhorias planejadas, ideias futuras e possíveis evoluções da ferramenta. |
 
